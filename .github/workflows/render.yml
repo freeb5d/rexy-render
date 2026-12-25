@@ -1,0 +1,46 @@
+name: render
+run-name: ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { required: true }
+      shards: { required: true }
+      count: { required: true }
+      scale: { default: "1" }
+      frames: { default: "" }
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    env:
+      K: ${{ secrets.RENDER_KEY }}
+      TAG: ${{ inputs.tag }}
+      SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ inputs.count }}
+      SCALE: ${{ inputs.scale }}
+      FRAMES: ${{ inputs.frames }}
+    steps:
+      - name: setup
+        run: |
+          (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg) > /dev/null 2>&1
+          npm i --silent --no-audit --no-fund playwright-core@1.63.0 > /dev/null 2>&1
+      - name: work
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p payload.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -in payload.bin -pass env:K | tar xz
+          env -u K -u GH_TOKEN node run.cjs
+          tar c -C res . | openssl enc -e -aes-256-cbc -pbkdf2 -pass env:K -out "o$SHARD.bin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: o${{ matrix.shard }}
+          path: o${{ matrix.shard }}.bin
+          retention-days: 1
+          compression-level: 0
