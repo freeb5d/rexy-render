@@ -27,6 +27,7 @@ jobs:
       FRAMES: ${{ inputs.frames }}
     steps:
       - name: setup
+        timeout-minutes: 3
         run: |
           (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg) > /dev/null 2>&1
           npm i --silent --no-audit --no-fund playwright-core@1.63.0 > /dev/null 2>&1
